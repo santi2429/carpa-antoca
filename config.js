@@ -1,7 +1,7 @@
 // Configuración de la carpa. Cambiar aquí precios, medios de pago y base.
 window.CARPA_CONFIG = {
   precios: [15000, 20000, 25000, 30000, 40000, 50000, 60000],            
-  medios: ['Efectivo', 'Transferencia'],
+  medios: ['Dinero'],   // un solo medio: no se pregunta cómo pagó
   base: 200000,                                               
   contarClientas: false,                                       
   avisoCierre: 'https://script.google.com/macros/s/AKfycbzZ3lbuXo7KeR6W1MvQGwzj-coGH0m-Y6lSZgK3Pj_NTEq6yoxjfQIUcJB6uvcJ6FzzbQ/exec',

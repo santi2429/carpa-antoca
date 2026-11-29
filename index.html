@@ -96,11 +96,11 @@ nav button{flex:1;background:none;border-radius:0;min-height:62px;font-size:13px
     <div class="top"><h1 style="font-size:24px">Cierre del día</h1><input class="f" type="date" id="fCierre" style="width:auto"></div>
     <div class="hero"><span style="font-size:13px;color:#D9CFC5">Total del día</span><span class="big" id="cTotal">$0</span><div class="row"><span id="cResumen"></span></div></div>
     <div class="card"><h2 style="font-size:16px">Por precio</h2><table><thead><tr><th>Precio</th><th class="n">Prendas</th><th class="n">Valor</th></tr></thead><tbody id="cPrecio"></tbody></table></div>
-    <div class="card"><h2 style="font-size:16px">Por medio de pago</h2><table><tbody id="cMedio"></tbody></table></div>
+    <table hidden><tbody id="cMedio"></tbody></table>
     <div class="card"><h2 style="font-size:16px">Cuadre de caja</h2>
       <table><tbody><tr><td>Base inicial</td><td class="n"><input class="f" id="cBase" inputmode="numeric" style="width:130px;text-align:right"></td></tr>
-      <tr><td>+ Efectivo vendido</td><td class="n" id="cEfec">$0</td></tr><tr><td><b>Debe haber</b></td><td class="n"><b id="cDebe">$0</b></td></tr>
-      <tr><td>Efectivo contado</td><td class="n"><input class="f" id="cContado" inputmode="numeric" style="width:130px;text-align:right"></td></tr></tbody></table>
+      <tr><td>+ Dinero vendido</td><td class="n" id="cEfec">$0</td></tr><tr><td><b>Debe haber</b></td><td class="n"><b id="cDebe">$0</b></td></tr>
+      <tr><td>Dinero contado</td><td class="n"><input class="f" id="cContado" inputmode="numeric" style="width:130px;text-align:right"></td></tr></tbody></table>
       <span id="cDif" class="note"></span></div>
     <button class="pri" id="btnCerrar" type="button">Cerrar día y descargar Excel</button>
     <span class="note" id="cEstado"></span>
@@ -188,7 +188,7 @@ nav button{flex:1;background:none;border-radius:0;min-height:62px;font-size:13px
   <div id="pasoConf" hidden>
     <div class="card" style="gap:4px"><span class="note">Prendas de esta venta</span><div class="list" id="carrito"></div></div>
     <button class="sec" type="button" id="btnOtro" style="min-height:56px;font-weight:600;border:1px dashed #8C7B6B;background:#fff">+ Escanear otro precio</button>
-    <span class="sub">Medio de pago</span><div class="grid2" id="medios"></div>
+    <div class="grid2" id="medios" hidden></div>
     <div id="mixtoBox" hidden style="display:flex;flex-direction:column;gap:6px">
       <label for="mixEf" class="sub">¿Cuánto pagó en efectivo?</label>
       <input class="f" id="mixEf" inputmode="numeric" placeholder="$0" style="font:600 22px Jost,sans-serif;height:56px">
@@ -245,7 +245,7 @@ nav button{flex:1;background:none;border-radius:0;min-height:62px;font-size:13px
 // ---------- Configuración (se sobreescribe desde config.js) ----------
 const C = Object.assign({
   precios: [15000, 20000, 25000, 30000, 40000, 50000, 60000],        
-  medios: ['Efectivo', 'Transferencia'],
+  medios: ['Dinero'],
   base: 200000,                                         
   contarClientas: false,
   avisoCierre: '',
@@ -404,7 +404,7 @@ function render() {
     row.style.cssText = 'background:none;border-radius:0;width:100%;text-align:left;color:inherit' + (v.anulada ? ';opacity:.45;text-decoration:line-through' : '');
     const l = document.createElement('div'); const b = document.createElement('b'); b.textContent = v.cant + ' × ' + fmt(v.precio);
     const s = document.createElement('small'); const t = new Date(v.ts);
-    s.textContent = v.medio + ' · ' + t.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) + (v.anulada ? ' · anulada' : '');
+    s.textContent = t.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) + (v.anulada ? ' · anulada' : '');
     l.append(b, s); const r = document.createElement('b'); r.textContent = fmt(v.total); row.append(l, r);
     if (!v.anulada && (esAdmin() || v.fecha === hoy())) row.addEventListener('click', () => pedirAnular(v));
     else if (v.anulada && esAdmin()) row.addEventListener('click', () => pedirEliminar(v));
@@ -438,7 +438,8 @@ function calcMixto() {
 $('mixEf').addEventListener('input', calcMixto);
 $('mixEf').addEventListener('blur', () => { if ($('mixEf').value !== '') $('mixEf').value = fmt(num($('mixEf').value)); });
 // Cómo se pagó cada línea: { Efectivo: n, Transferencia: n }. Las ventas viejas no tienen «pagos».
-const pagosDe = v => v.pagos || { [v.medio]: v.total };
+// Ya no se separa por medio de pago: todo es «Dinero» (las ventas viejas también se cuentan así).
+const pagosDe = v => ({ Dinero: v.total });
 
 function leerQR(txt) { // formato: ANTOCA|30000
   const m = /^ANTOCA\|(\d+)$/.exec(String(txt).trim());
@@ -528,12 +529,12 @@ $('btnReg').addEventListener('click', async () => {
 
 // Anular
 let porAnular = null;
-function pedirAnular(v) { porAnular = v; $('anTxt').textContent = v.cant + ' × ' + fmt(v.precio) + ' = ' + fmt(v.total) + ' · ' + v.medio; abrir('shAnular'); }
+function pedirAnular(v) { porAnular = v; $('anTxt').textContent = v.cant + ' × ' + fmt(v.precio) + ' = ' + fmt(v.total); abrir('shAnular'); }
 $('anNo').addEventListener('click', () => cerrar('shAnular'));
 
 // Eliminar definitivamente (solo administradores y solo ventas ya anuladas)
 let porEliminar = null;
-function pedirEliminar(v) { porEliminar = v; $('elTxt').textContent = v.cant + ' × ' + fmt(v.precio) + ' = ' + fmt(v.total) + ' · ' + v.medio + ' · anulada'; abrir('shEliminar'); }
+function pedirEliminar(v) { porEliminar = v; $('elTxt').textContent = v.cant + ' × ' + fmt(v.precio) + ' = ' + fmt(v.total) + ' · anulada'; abrir('shEliminar'); }
 $('elNo').addEventListener('click', () => cerrar('shEliminar'));
 $('elSi').addEventListener('click', () => {
   if (!porEliminar || !esAdmin()) return;
@@ -563,12 +564,12 @@ function renderCierre() {
   filas($('cPrecio'), C.precios.filter(p => r.porPrecio[p]).map(p => [fmt(p), r.porPrecio[p].prendas, fmt(r.porPrecio[p].valor)]));
   filas($('cMedio'), C.medios.map(m => [m, fmt(r.porMedio[m] || 0)]));
   if (cz && document.activeElement !== $('cContado')) { $('cBase').value = fmt(cz.base); $('cContado').value = fmt(cz.contado); }
-  const base = num($('cBase').value), efec = r.porMedio['Efectivo'] || 0, debe = base + efec;
+  const base = num($('cBase').value), efec = r.total, debe = base + efec;
   $('cEfec').textContent = fmt(efec); $('cDebe').textContent = fmt(debe);
   const cont = $('cContado').value === '' ? null : num($('cContado').value);
   const dif = cont === null ? null : cont - debe;
   $('cDif').className = dif === null ? 'note' : dif === 0 ? 'okt' : 'badt';
-  $('cDif').textContent = dif === null ? 'Escribe el efectivo contado para cuadrar.' : dif === 0 ? 'Cuadra: diferencia $0' : (dif > 0 ? 'Sobran ' : 'Faltan ') + fmt(Math.abs(dif));
+  $('cDif').textContent = dif === null ? 'Escribe el dinero contado para cuadrar.' : dif === 0 ? 'Cuadra: diferencia $0' : (dif > 0 ? 'Sobran ' : 'Faltan ') + fmt(Math.abs(dif));
   $('cEstado').textContent = cz ? 'Día cerrado el ' + new Date(cz.ts).toLocaleString('es-CO') + '. Puedes volver a descargarlo.' : '';
   return { f, r, base, efec, debe, cont, dif };
 }
@@ -576,7 +577,7 @@ function renderCierre() {
 ['cBase', 'cContado'].forEach(id => $(id).addEventListener('blur', () => { if ($(id).value !== '') $(id).value = fmt(num($(id).value)); }));
 
 function hojaVentas(vs) {
-  return vs.map(v => { const t = new Date(v.ts); return { Fecha: v.fecha, Hora: pad(t.getHours()) + ':' + pad(t.getMinutes()), 'Día': DIAS[t.getDay()], Precio: v.precio, Cantidad: v.cant, Total: v.total, 'Medio de pago': v.pagos ? 'Mixto (' + Object.keys(v.pagos).map(m => m + ' ' + v.pagos[m]).join(' + ') + ')' : v.medio }; });
+  return vs.map(v => { const t = new Date(v.ts); return { Fecha: v.fecha, Hora: pad(t.getHours()) + ':' + pad(t.getMinutes()), 'Día': DIAS[t.getDay()], Precio: v.precio, Cantidad: v.cant, Total: v.total }; });
 }
 function ws(rows, cols) { const s = XLSX.utils.json_to_sheet(rows); s['!cols'] = cols.map(w => ({ wch: w })); return s; }
 // Confirmación extra antes de cerrar: muestra el resumen y exige tocar "Sí, cerrar el día".
@@ -585,11 +586,10 @@ $('btnCerrar').addEventListener('click', () => {
   if (pendientes || !navigator.onLine) { toast('Hay ventas sin subir o no hay señal: cierra cuando todo esté sincronizado'); return; }
   if (!window.XLSX) { toast('No cargó el generador de Excel'); return; }
   const x = renderCierre();
-  if (x.cont === null) { toast('Primero escribe el efectivo contado'); $('cContado').focus(); return; }
+  if (x.cont === null) { toast('Primero escribe el dinero contado'); $('cContado').focus(); return; }
   if (!x.r.vs.length) { toast('No hay ventas registradas ese día'); return; }
   const filasC = [['Fecha', x.f], ['Ventas', x.r.nVentas + ' · ' + x.r.prendas + ' prendas'], ['Total vendido', fmt(x.r.total)]]
-    .concat(C.medios.map(m => [m, fmt(x.r.porMedio[m] || 0)]))
-    .concat([['Debe haber en efectivo', fmt(x.debe)], ['Efectivo contado', fmt(x.cont)], ['Diferencia', x.dif === 0 ? 'Cuadra' : (x.dif > 0 ? 'Sobran ' : 'Faltan ') + fmt(Math.abs(x.dif))]]);
+    .concat([['Debe haber en caja', fmt(x.debe)], ['Dinero contado', fmt(x.cont)], ['Diferencia', x.dif === 0 ? 'Cuadra' : (x.dif > 0 ? 'Sobran ' : 'Faltan ') + fmt(Math.abs(x.dif))]]);
   filas($('ccTabla'), filasC);
   $('ccAviso').textContent = (cierres[x.f] ? 'Este día ya se había cerrado: se reemplaza el cierre anterior. ' : '') + 'Al confirmar se envía el informe por correo y no se puede deshacer.';
   abrir('shCierre');
@@ -606,10 +606,9 @@ async function cerrarDia() {
   const wb = XLSX.utils.book_new();
   const res = [{ Concepto: 'Fecha', Valor: x.f }, { Concepto: 'Total vendido', Valor: x.r.total }, { Concepto: 'Prendas', Valor: x.r.prendas }, { Concepto: 'Ventas', Valor: x.r.nVentas }];
   if (C.contarClientas) res.push({ Concepto: 'Clientas', Valor: x.r.clientas });
-  res.push({ Concepto: 'Base inicial', Valor: x.base }, { Concepto: 'Efectivo vendido', Valor: x.efec }, { Concepto: 'Debe haber', Valor: x.debe }, { Concepto: 'Efectivo contado', Valor: x.cont }, { Concepto: 'Diferencia', Valor: x.dif });
+  res.push({ Concepto: 'Base inicial', Valor: x.base }, { Concepto: 'Dinero vendido', Valor: x.efec }, { Concepto: 'Debe haber', Valor: x.debe }, { Concepto: 'Dinero contado', Valor: x.cont }, { Concepto: 'Diferencia', Valor: x.dif });
   XLSX.utils.book_append_sheet(wb, ws(res, [20, 16]), 'Resumen');
   XLSX.utils.book_append_sheet(wb, ws(C.precios.filter(p => x.r.porPrecio[p]).map(p => ({ Precio: p, Prendas: x.r.porPrecio[p].prendas, Valor: x.r.porPrecio[p].valor })), [12, 10, 14]), 'Por precio');
-  XLSX.utils.book_append_sheet(wb, ws(C.medios.map(m => ({ 'Medio de pago': m, Valor: x.r.porMedio[m] || 0 })), [18, 14]), 'Por medio de pago');
   XLSX.utils.book_append_sheet(wb, ws(hojaVentas(x.r.vs), [12, 8, 6, 10, 9, 12, 16]), 'Ventas');
   XLSX.writeFile(wb, 'Carpa_Antoca_' + x.f + '.xlsx');
   try { await guardarCierre({ fecha: x.f, ts: Date.now(), uid: USER ? USER.uid : 'prueba', total: x.r.total, prendas: x.r.prendas, ventas: x.r.nVentas, base: x.base, efectivo: x.efec, contado: x.cont, diferencia: x.dif }); toast('Día cerrado'); renderCierre(); avisarCierre(x.f); }
@@ -694,7 +693,6 @@ $('btnConsol').addEventListener('click', () => {
   let acum = 0;
   const diario = fechas.map(f => { acum += a.porDia[f].total; const c = cierres[f]; const w = new Date(f + 'T12:00:00').getDay();
     const row = { Fecha: f, 'Día': DIAS[w], Ventas: a.porDia[f].ventas, Prendas: a.porDia[f].prendas, Total: a.porDia[f].total, Acumulado: acum };
-    vs.filter(v => v.fecha === f).forEach(v => { const pg = pagosDe(v); for (const m in pg) row[m] = (row[m] || 0) + pg[m]; });
     if (C.contarClientas) row.Clientas = clientas.filter(x => x.fecha === f).length;
     row['Diferencia caja'] = c ? c.diferencia : ''; return row; });
   XLSX.utils.book_append_sheet(wb, ws(diario, [12, 6, 8, 8, 12, 14, 12, 12, 14, 12, 10, 14]), 'Consolidado diario');
