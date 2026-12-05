@@ -390,6 +390,8 @@ function render() {
   const f = hoy(), vs = validas().filter(v => v.fecha === f);
   const d = new Date();
   $('hoyTxt').textContent = f + ' · ' + DIAS[d.getDay()].toLowerCase();
+  // La vendedora no ve el total del día (ni prendas ni número de ventas): solo la lista de registros.
+  $('hoyTotal').closest('.hero').hidden = !esAdmin();
   $('hoyTotal').textContent = fmt(vs.reduce((a, v) => a + v.total, 0));
   $('hoyPrendas').textContent = vs.reduce((a, v) => a + v.cant, 0) + ' prendas';
   $('hoyVentas').textContent = new Set(vs.map(v => v.grupo || v.id)).size + ' ventas';
